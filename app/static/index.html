@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en" style="height:100%">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cortado · Agent Dev</title>
+  <link rel="stylesheet" href="/base.css" />
+  <style>
+    /* ── Local Overrides & Enhancements ── */
+    .config-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 20px; }
+    .config-field label { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); }
+    .config-field input, .config-field select {
+      padding: 10px; border: 1.5px solid var(--border); border-radius: var(--radius);
+      background: var(--bg); font-family: var(--font-body); font-size: 14px; color: var(--text); width: 100%;
+      transition: border-color 0.15s;
+    }
+    textarea.mono-editor {
+      width: 100%; height: 100%; padding: 20px; border: 1.5px solid var(--border); border-radius: var(--radius);
+      background: var(--bg); font-family: var(--font-mono); font-size: 13px; line-height: 1.7; color: var(--text);
+      resize: none; outline: none; transition: border-color 0.15s;
+    }
+    .log-row { padding: 16px; border-bottom: 1.5px solid var(--border); transition: background 0.1s; cursor: pointer; }
+    .log-row:hover { background: var(--bg-sidebar); }
+    .log-output { background: var(--bg-sidebar); border: 1.5px solid var(--border); border-radius: var(--radius); padding: 14px; margin-top: 10px; display: none; white-space: pre-wrap; word-break: break-all; font-family: var(--font-mono); font-size: 12px; }
+    .log-row.expanded .log-output { display: block; }
+
+    /* Custom Sliders */
+    input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; background: transparent; }
+    input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; height: 16px; width: 16px; border-radius: 99px; background: var(--text); cursor: pointer; margin-top: -4px; }
+    input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 8px; cursor: pointer; background: var(--border); border-radius: 99px; }
+
+    /* Task Chat */
+    .chat-container { display: flex; flex-direction: column; height: 100%; }
+    .chat-messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+    .message { max-width: 85%; padding: 14px 18px; border-radius: var(--radius); line-height: 1.6; font-size: 14px; position: relative; }
+    .message.user { align-self: flex-start; color: var(--text); font-weight: 700; margin-bottom: 8px; font-size: 15px; }
+    .message.agent { align-self: flex-start; display: flex; flex-direction: column; gap: 12px; }
+    .message.system { align-self: center; background: var(--border); color: var(--text-muted); font-size: 12px; padding: 6px 16px; border-radius: var(--radius); text-transform: uppercase; letter-spacing: 0.1em; font-weight: 700; margin: 10px 0; }
+    
+    .chat-input-area { 
+      padding: 16px 24px 30px; 
+      background: linear-gradient(to top, var(--bg-card) 60%, transparent);
+      display: flex; gap: 12px; flex-shrink: 0;
+      position: absolute; bottom: 0; left: 0; right: 0;
+      z-index: 10;
+    }
+    .chat-input-wrapper {
+      flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 12px;
+      background: var(--bg); border: 1.5px solid var(--border); border-radius: var(--radius);
+    }
+    .chat-input { 
+      flex: 1; border: none; background: transparent; color: var(--text); outline: none; 
+      padding: 0; min-height: 24px; max-height: 200px;
+      resize: none; font-family: var(--font-body); font-size: 14px; width: 100%;
+    }
+    .chat-input-footer {
+      display: flex; justify-content: space-between; align-items: center; 
+      padding-top: 8px;
+    }
+    .input-left-tools { display: flex; align-items: center; gap: 12px; }
+    .input-right-tools { display: flex; align-items: center; gap: 12px; }
+    
+    .agent-selector {
+      background: var(--bg-sidebar); border: 1.5px solid var(--border); font-size: 11px; font-weight: 700;
+      color: var(--text-muted); cursor: pointer; padding: 4px 10px; border-radius: var(--radius);
+      outline: none; text-transform: uppercase; transition: border-color 0.1s;
+    }
+    .agent-selector:hover { border-color: var(--border-dark); color: var(--text); }
+    
+    .send-icon-btn {
+      width: 28px; height: 28px; border-radius: 50%; background: var(--border);
+      color: var(--text); border: none; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: background 0.1s; font-size: 14px;
+    }
+    .send-icon-btn:hover { background: var(--text); color: var(--lime); }
+    
+    /* Activity Feed Styles (Agent Messages) */
+    .message { max-width: 100%; padding: 0; margin-bottom: 24px; line-height: 1.5; font-size: 14px; }
+    .message.user { color: var(--text); font-weight: 500; }
+    .message.agent { display: flex; flex-direction: column; gap: 12px; }
+    .activity-item { display: flex; align-items: center; gap: 10px; color: var(--text-muted); font-size: 13px; }
+    .activity-item icon { font-family: var(--font-mono); color: var(--coral); opacity: 0.8; }
+    .activity-item .stats { color: var(--mint); margin-left: auto; font-family: var(--font-mono); font-size: 11px; }
+    .activity-thought { font-size: 12px; color: var(--text-muted); font-style: italic; display: flex; align-items: center; gap: 8px; }
+    .activity-thought::before { content: '›'; font-weight: 900; }
+    
+    .stats-card { background: var(--bg-sidebar); border: 1.5px solid var(--border); border-radius: 10px; padding: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+    .stats-item { text-align: center; }
+    .stats-item .value { font-family: var(--font-mono); font-weight: 800; font-size: 18px; display: block; }
+    .stats-item .label { font-size: 10px; margin-top: 2px; }
+
+    .sublist { margin-left: 18px; padding: 4px 0 12px; display: none; flex-direction: column; gap: 2px; }
+    .nav-link.active + .sublist { display: flex; }
+    .sublist-item { 
+      font-size: 12px; color: var(--text-muted); padding: 6px 12px; border-radius: var(--radius); 
+      cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      transition: background 0.1s, color 0.1s;
+    }
+    .sublist-item:hover { color: var(--text); }
+    .sublist-item.active { background: var(--border); color: var(--text); font-weight: 700; }
+
+  </style>
+</head>
+<body style="display:flex; height:100%; overflow:hidden;">
+
+  <!-- ────────────────── SIDEBAR ────────────────── -->
+  <aside style="width: 250px; min-width: 250px; background: var(--bg-sidebar); border-right: 1.5px solid var(--border); display: flex; flex-direction: column; padding: 26px 16px; gap: 6px;">
+    <div style="padding: 0 4px; margin-bottom: 24px;">
+      <div style="display: inline-flex; align-items: center; gap: 10px;">
+        <span style="background: var(--text); color: var(--lime); font-weight: 900; font-size: 18px; width: 36px; height: 36px; border-radius: var(--radius); display: flex; align-items: center; justify-content: center; letter-spacing: -1px;">C.</span>
+        <span style="font-weight: 900; font-size: 17px; letter-spacing: -0.03em;">Cortado</span>
+      </div>
+    </div>
+
+    <div style="margin-bottom: 20px;">
+      <p class="label" style="padding: 0 4px; margin-bottom: 8px;">Active Workspace</p>
+      <select id="workspace-select" onchange="changeWorkspace(this.value)" style="width: 100%; padding: 10px; border: 1.5px solid var(--border); border-radius: var(--radius); background: var(--bg-card); font-weight: 600; font-size: 13px; color: var(--text); cursor: pointer; outline: none;"></select>
+    </div>
+
+    <p class="label" style="padding: 0 4px; margin-bottom: 6px;">Menu</p>
+    <div id="nav-tasks" class="nav-link active" onclick="showTab('tasks')"><span class="dot"></span>Tasks</div>
+    <div id="task-sublist" class="sublist"></div>
+    <div id="nav-workspaces" class="nav-link" onclick="showTab('workspaces')"><span class="dot"></span>Workspaces</div>
+    <div id="nav-configs" class="nav-link" onclick="showTab('configs')"><span class="dot"></span>Agents</div>
+    <div id="nav-logs" class="nav-link" onclick="showTab('logs')"><span class="dot"></span>Logs</div>
+    <div id="nav-cost" class="nav-link" onclick="showTab('cost')"><span class="dot"></span>Cost</div>
+    <div id="nav-settings" class="nav-link" onclick="showTab('settings')"><span class="dot"></span>Settings</div>
+
+    <div style="margin-top: auto; padding: 14px; background: var(--border); border-radius: var(--radius);">
+      <p class="label" style="margin-bottom: 4px;">Connection</p>
+      <div id="status-indicator" class="status-row">Checking...</div>
+    </div>
+  </aside>
+
+  <!-- ────────────────── MAIN ────────────────── -->
+  <main style="flex:1; display:flex; flex-direction:column; overflow:hidden;">
+    <header style="height: 68px; border-bottom: 1.5px solid var(--border); padding: 0 36px; display: flex; align-items: center; justify-content: space-between; background: var(--bg); flex-shrink: 0;">
+      <div style="display:flex; align-items:center; gap:16px;">
+        <h1 id="page-title" class="page-title" style="font-size: 1.45rem;">Tasks</h1>
+        <div id="active-ws-badge" style="display:none; padding: 4px 10px; background: var(--border); border-radius: var(--radius); font-size: 11px; font-weight: 700; color: var(--text-muted);">
+          PROJECT: <span id="active-ws-name" style="color: var(--text);">NONE</span>
+        </div>
+      </div>
+      <div style="display:flex; gap:10px; align-items:center;">
+        <button id="new-task-btn" class="btn btn-primary" onclick="openNewTaskModal()" style="display:none;">+ New Task</button>
+        <span class="mono" style="color: var(--text-muted); font-size: 11px;">v1.0</span>
+      </div>
+    </header>
+
+    <div style="flex: 1; display: flex; flex-direction: column; overflow: hidden; padding: 36px;">
+
+      <!-- ── TASKS TAB ── -->
+      <section id="tasks" class="tab active" style="flex: 1;">
+        <div id="tasks-ws-warning">
+           <div style="border: 2px dashed var(--border-dark); border-radius: var(--radius-lg); padding: 60px 40px; text-align: center;">
+             <p style="font-size: 2.2rem; margin-bottom: 10px;">📂</p>
+             <h3 style="font-weight: 800; margin-bottom: 8px;">No Project Selected</h3>
+             <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 24px;">Please select or register a workspace to start development.</p>
+             <button class="btn btn-primary" onclick="showTab('workspaces')">Manage Projects</button>
+           </div>
+        </div>
+        <div id="tasks-container" style="display:none; flex: 1; flex-direction: column; height: 100%;">
+           <div id="task-list-view" style="display: flex; flex-direction: column; gap: 12px; overflow-y: auto; flex: 1;">
+             <!-- Task List goes here -->
+           </div>
+           
+           <!-- Conversational View (Initially Hidden) -->
+           <div id="task-detail-view" style="display: none; flex-direction: column; height: 100%; border: none; background: var(--bg); overflow: hidden; position: relative;">
+             
+             <!-- MESSAGES (Activity Feed Style) -->
+             <div id="task-chat-messages" class="chat-messages" style="padding: 40px 60px 140px; gap: 32px;">
+               <!-- Conversational elements go here -->
+             </div>
+             
+             <!-- FLOATING INPUT -->
+             <div class="chat-input-area" style="background: transparent; padding: 0 40px 40px;">
+               <div class="chat-input-wrapper" style="border: 1.5px solid var(--border); background: var(--bg-sidebar); transition: border-color 0.2s;">
+                 <textarea id="task-chat-input" class="chat-input" placeholder="Ask anything, @ to mention, / for workflows" oninput="this.style.height = ''; this.style.height = this.scrollHeight + 'px'" onkeydown="handleChatInput(event)"></textarea>
+                 <div class="chat-input-footer">
+                   <div class="input-left-tools">
+                     <select id="chat-agent-selector" class="agent-selector">
+                        <option value="architect">Role: Architect</option>
+                        <option value="developer">Role: Developer</option>
+                     </select>
+                   </div>
+                   <div class="input-right-tools">
+                     <button class="send-icon-btn" onclick="sendMessage()">➝</button>
+                   </div>
+                 </div>
+               </div>
+             </div>
+           </div>
+        </div>
+      </section>
+
+      <!-- ── WORKSPACES TAB ── -->
+      <section id="workspaces" class="tab" style="flex: 1; overflow-y: auto;">
+        <div class="card" style="margin-bottom: 28px;">
+          <h3 style="margin-bottom: 12px;">Register Workspace</h3>
+          <div style="display: grid; grid-template-columns: 200px 1fr auto; gap: 12px; align-items: flex-end;">
+            <div>
+              <label class="label">Project Name</label>
+              <input type="text" id="ws-name-input" placeholder="e.g. My App" style="width:100%; border:1.5px solid var(--border); border-radius:var(--radius); padding:10px;" />
+            </div>
+            <div>
+              <label class="label">Local Root Path</label>
+              <div style="display: flex; gap: 8px; margin-top: 4px;">
+                <input type="text" id="ws-path-input" style="flex: 1; border:1.5px solid var(--border); border-radius:var(--radius); padding:10px;" />
+                <button class="btn btn-ghost" onclick="openFolderPicker()">Browse Machine...</button>
+              </div>
+            </div>
+            <button class="btn btn-primary" onclick="addWorkspace()">Add Project</button>
+          </div>
+        </div>
+        <p class="label" style="margin-bottom: 16px;">Existing Workspaces</p>
+        <div id="workspace-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px;"></div>
+      </section>
+
+      <!-- ── AGENTS TAB ── -->
+      <section id="configs" class="tab" style="flex: 1; overflow-y: auto;">
+        <div id="agent-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 24px;"></div>
+      </section>
+
+      <!-- ── LOGS TAB ── -->
+      <section id="logs" class="tab" style="flex: 1; overflow-y: auto;">
+        <div class="card" style="padding: 0; overflow: hidden;"><div id="log-list"></div></div>
+      </section>
+
+      <!-- ── COST TAB ── -->
+      <section id="cost" class="tab" style="flex: 1; overflow-y: auto;">
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 28px;">
+          <div class="card"><p class="label">Total Spend</p><p id="cost-total" style="font-size:2rem; font-weight:900;">$0.00</p></div>
+          <div class="card"><p class="label">Total Tokens</p><p id="cost-tokens" style="font-size:2rem; font-weight:900;">0</p></div>
+          <div class="card"><p class="label">Total Runs</p><p id="cost-count" style="font-size:2rem; font-weight:900;">0</p></div>
+        </div>
+        <div id="cost-breakdown" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px;"></div>
+      </section>
+
+      <!-- ── SETTINGS TAB ── -->
+      <section id="settings" class="tab" style="flex: 1; overflow-y: auto;">
+        <div class="card" style="max-width: 600px;">
+          <h3 style="margin-bottom: 12px;">Global Configuration</h3>
+          <div>
+            <label class="label">Together.ai API Key</label>
+            <div style="display: flex; gap: 10px; margin-top: 8px;">
+              <input type="password" id="api-key-input" placeholder="tgp_..." style="flex:1; border:1.5px solid var(--border); border-radius:var(--radius); padding:10px; font-family:var(--font-mono);" />
+              <button class="btn btn-cobalt" onclick="verifyAndSaveKey()">Save Key</button>
+            </div>
+          </div>
+          <div id="settings-message" style="margin-top: 16px; padding: 10px; border-radius: var(--radius); display: none;"></div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ────────────────── MODALS ────────────────── -->
+
+  <!-- Folder Picker -->
+  <div id="folder-picker-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); backdrop-filter: blur(4px); z-index: 2000; align-items: center; justify-content: center;">
+    <div class="card" style="width: 550px; height: 600px; display: flex; flex-direction: column;">
+      <div style="padding-bottom:16px; border-bottom:1.5px solid var(--border); margin-bottom:16px;">
+        <h3 style="margin-bottom:4px;">Machine Explorer</h3>
+        <p id="picker-path-display" class="mono" style="color:var(--text-muted); font-size:11px;">/</p>
+      </div>
+      <div id="folder-list" style="flex: 1; overflow-y: auto; background: var(--bg-sidebar); border-radius: var(--radius); border: 1.5px solid var(--border); margin-bottom: 16px;"></div>
+      <div style="display: flex; justify-content: space-between;">
+        <button class="btn btn-ghost" onclick="closeFolderPicker()">Cancel</button>
+        <button class="btn btn-primary" onclick="selectPickedFolder()">Select Folder</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Agent Config Editor -->
+  <div id="agent-edit-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); backdrop-filter: blur(4px); z-index: 2000; align-items: center; justify-content: center;">
+    <div class="card" style="width: 900px; height: 85vh; display: flex; flex-direction: column; overflow: hidden; border: 2px solid var(--border);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+        <h3 id="edit-agent-title" style="font-weight: 900;">Edit Agent</h3>
+        <button class="btn btn-ghost" onclick="closeAgentEdit()">✕</button>
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 300px; gap: 30px; flex: 1; overflow: hidden;">
+        <div style="display: flex; flex-direction: column;">
+          <label class="label" style="margin-bottom: 8px;">System Prompt</label>
+          <textarea id="edit-prompt" class="mono-editor"></textarea>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 20px; border-left: 1.5px solid var(--border); padding-left: 30px;">
+           <div class="config-field">
+             <label>Model ID (Live Discovery)</label>
+             <select id="edit-model"></select>
+           </div>
+           <div class="config-field">
+             <label style="display:flex; justify-content:space-between;">Temperature <span id="temp-val" style="color:var(--cobalt); font-weight:800;">0.7</span></label>
+             <input type="range" id="edit-temp" min="0" max="2" step="0.1" oninput="document.getElementById('temp-val').textContent=this.value" />
+           </div>
+           <div class="config-field">
+             <label style="display:flex; justify-content:space-between;">Token Budget <span id="token-val" style="color:var(--cobalt); font-weight:800;">4096</span></label>
+             <input type="range" id="edit-token-range" min="1" max="128" step="1" oninput="updateTokenValue(this.value)" />
+             <p class="mono" style="font-size:10px; color:var(--text-muted);">Steps of 1024</p>
+           </div>
+        </div>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:24px; padding-top:20px; border-top:1.5px solid var(--border);">
+        <div id="agent-save-msg" style="font-size:12px; font-weight:700;"></div>
+        <div style="display: flex; gap: 10px;">
+           <button class="btn btn-ghost" onclick="closeAgentEdit()">Cancel</button>
+           <button class="btn btn-primary" onclick="saveAgentConfig()">Save Configuration</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Task Modal -->
+  <div id="new-task-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); backdrop-filter: blur(4px); z-index: 2000; align-items: center; justify-content: center;">
+    <div class="card" style="width: 500px; padding: 30px;">
+      <h3 style="margin-bottom: 20px;">Create New Task</h3>
+      <div class="config-field">
+        <label>Task Title</label>
+        <input type="text" id="new-task-title" placeholder="e.g. Implement user authentication" />
+      </div>
+      <div class="config-field">
+        <label>Initial Instructions / Description</label>
+        <textarea id="new-task-description" class="mono-editor" style="height: 120px;" placeholder="What needs to be done?"></textarea>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 10px;">
+        <button class="btn btn-ghost" onclick="closeNewTaskModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="createTask()">Create & Start</button>
+      </div>
+    </div>
+  </div>
+
+
+  <script>
+    let G_WORKSPACES = []; let G_ACTIVE_WS_ID = null; let G_AGENTS = []; let G_MODELS = []; let G_EDIT_AGENT_NAME = null; let G_PICKER_PATH = "";
+
+    // BOOT
+    async function init() {
+      await fetchSettingsStatus();
+      await fetchWorkspaces();
+      await fetchAgents();
+      await fetchChatModels(); // New: populate model dropdown in chat
+      
+      // RESTORE STATE
+      const lastTab = localStorage.getItem('last_tab') || 'tasks';
+      const lastWs = localStorage.getItem('active_ws_id');
+      const lastTaskId = localStorage.getItem('current_task_id');
+      
+      if (lastWs) {
+        await changeWorkspace(lastWs);
+      }
+      
+      showTab(lastTab);
+      
+      if (lastTab === 'tasks' && lastTaskId && G_ACTIVE_WS_ID) {
+        const res = await fetch(`/api/task/${lastTaskId}`);
+        if (res.ok) {
+           const task = await res.json();
+           openTaskDetail(task);
+        }
+      }
+    }
+
+    async function fetchSettingsStatus() {
+      const r = await fetch('/api/settings/status'); const d = await r.json();
+      const el = document.getElementById('status-indicator');
+      el.innerHTML = d.configured ? 'API Key Active' : 'API Key Missing';
+      el.style.color = d.configured ? '#22c55e' : 'var(--coral)';
+    }
+
+    async function fetchWorkspaces() {
+      const r = await fetch('/api/workspaces'); G_WORKSPACES = await r.json();
+      const s = document.getElementById('workspace-select'); s.innerHTML = '<option value="">Select Workspace...</option>';
+      const grid = document.getElementById('workspace-grid'); grid.innerHTML = '';
+      G_WORKSPACES.forEach(ws => {
+        const o = document.createElement('option'); o.value = ws.id; o.textContent = ws.name; s.appendChild(o);
+        const c = document.createElement('div'); c.className = 'card';
+        c.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;"><h4 style="font-weight:800;">${ws.name}</h4><button class="btn btn-ghost" onclick="changeWorkspace(${ws.id})" style="padding:4px 10px; font-size:11px;">Activate</button></div><p class="mono" style="color:var(--text-muted); font-size:11px;">${ws.path}</p>`;
+        grid.appendChild(c);
+      });
+      if (G_ACTIVE_WS_ID) s.value = G_ACTIVE_WS_ID;
+    }
+
+    async function changeWorkspace(id) {
+      G_ACTIVE_WS_ID = id ? parseInt(id) : null;
+      if (G_ACTIVE_WS_ID) localStorage.setItem('active_ws_id', G_ACTIVE_WS_ID);
+      else localStorage.removeItem('active_ws_id', G_ACTIVE_WS_ID);
+      
+      const ws = G_WORKSPACES.find(w => w.id === G_ACTIVE_WS_ID);
+      document.getElementById('workspace-select').value = id || "";
+      document.getElementById('active-ws-badge').style.display = ws ? 'block' : 'none';
+      if (ws) {
+        document.getElementById('active-ws-name').textContent = ws.name.toUpperCase();
+        document.getElementById('tasks-ws-warning').style.display = 'none';
+        document.getElementById('tasks-container').style.display = 'flex'; // Changed to flex
+        document.getElementById('new-task-btn').style.display = 'inline-flex'; // Added back
+        await fetchTasks(G_ACTIVE_WS_ID); // Await fetchTasks
+      } else {
+        document.getElementById('tasks-ws-warning').style.display = 'block';
+        document.getElementById('tasks-container').style.display = 'none';
+        document.getElementById('new-task-btn').style.display = 'none'; // Added back
+      }
+    }
+
+    async function fetchTasks(id) {
+      const r = await fetch(`/api/tasks?workspace_id=${id}`); const d = await r.json();
+      
+      // Update Task View List
+      const l = document.getElementById('task-list-view'); l.innerHTML = '';
+      if (d.length === 0) { l.innerHTML = '<p class="label" style="text-align:center; padding:40px;">No tasks found.</p>'; }
+      
+      // Update Sidenav Sublist
+      const sub = document.getElementById('task-sublist'); sub.innerHTML = '';
+      
+      d.forEach(t => {
+        // Main view card
+        const c = document.createElement('div'); c.className = 'card';
+        c.style.cursor = 'pointer';
+        c.onclick = () => openTaskDetail(t);
+        c.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:start;"><div><h4 style="font-weight:800; margin-bottom:4px;">${t.title}</h4><p style="color:var(--text-muted); font-size:13px;">${t.description}</p></div><span class="badge badge-pending" style="font-size:9px; padding:2px 8px;">${t.status}</span></div>`;
+        l.appendChild(c);
+        
+        // Sidenav item
+        const s = document.createElement('div');
+        s.className = 'sublist-item';
+        s.id = `sub-task-${t.id}`;
+        s.textContent = t.title;
+        s.onclick = () => openTaskDetail(t);
+        sub.appendChild(s);
+      });
+    }
+
+    let G_CURRENT_TASK = null;
+
+    async function openNewTaskModal() {
+      if (!G_ACTIVE_WS_ID) return;
+      document.getElementById('new-task-title').value = '';
+      document.getElementById('new-task-description').value = '';
+      document.getElementById('new-task-modal').style.display = 'flex';
+    }
+
+    function closeNewTaskModal() {
+      document.getElementById('new-task-modal').style.display = 'none';
+    }
+
+    async function createTask() {
+      const title = document.getElementById('new-task-title').value.trim();
+      const desc = document.getElementById('new-task-description').value.trim();
+      if (!title || !desc) return;
+
+      const r = await fetch('/api/task', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ workspace_id: G_ACTIVE_WS_ID, title, description: desc })
+      });
+      
+      if (r.ok) {
+        const t = await r.json();
+        closeNewTaskModal();
+        await fetchTasks(G_ACTIVE_WS_ID);
+        openTaskDetail(t);
+      }
+    }
+
+    async function openTaskDetail(task) {
+      G_CURRENT_TASK = task;
+      localStorage.setItem('current_task_id', task.id);
+      document.getElementById('task-list-view').style.display = 'none';
+      document.getElementById('task-detail-view').style.display = 'flex';
+      
+      // Highlight in sidenav
+      document.querySelectorAll('.sublist-item').forEach(el => el.classList.remove('active'));
+      const subItem = document.getElementById(`sub-task-${task.id}`);
+      if (subItem) subItem.classList.add('active');
+      
+      const ws = G_WORKSPACES.find(w => w.id === task.workspace_id);
+      document.getElementById('breadcrumb-ws').textContent = (ws ? ws.name : 'Project').toLowerCase();
+      document.getElementById('breadcrumb-task').textContent = task.title;
+      
+      const chat = document.getElementById('task-chat-messages');
+      chat.innerHTML = '';
+      
+      // Load messages from DB
+      const msgRes = await fetch(`/api/task/${task.id}/messages`);
+      const messages = await msgRes.json();
+      
+      if (messages.length === 0) {
+          // If no messages, this is likely a brand new task.
+          // Get workspace stats for the initial system message.
+          const statsRes = await fetch(`/api/workspace/${task.workspace_id}/stats`);
+          const stats = await statsRes.json();
+          
+          await addMessageToDb('system', `Task started for workspace: ${stats.name}`);
+          await addMessageToDb('system', `
+            <div class="stats-card">
+              <div class="stats-item"><span class="value">${stats.file_count}</span><span class="label">Files</span></div>
+              <div class="stats-item"><span class="value">${stats.dir_count}</span><span class="label">Directories</span></div>
+            </div>
+          `);
+          // Note: Initial 'user' description is created in backend @ /api/task POST
+          // So we re-fetch after those adds if needed, or just refresh list.
+          const msgRes2 = await fetch(`/api/task/${task.id}/messages`);
+          const messages2 = await msgRes2.json();
+          messages2.forEach(m => addMessageUI(m.role, m.content));
+      } else {
+          messages.forEach(m => addMessageUI(m.role, m.content));
+      }
+    }
+
+    async function addMessageToDb(role, content) {
+      await fetch(`/api/task/${G_CURRENT_TASK.id}/message`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role, content })
+      });
+      addMessageUI(role, content);
+    }
+
+    function addMessageUI(role, content) {
+      const chat = document.getElementById('task-chat-messages');
+      const div = document.createElement('div');
+      div.className = `message ${role}`;
+      
+      if (role === 'agent' && (content.includes('Edited') || content.includes('Thought'))) {
+        // Simple heuristic for activity items
+        const lines = content.split('\n');
+        lines.forEach(line => {
+          if (line.includes('Edited')) {
+             const activity = document.createElement('div');
+             activity.className = 'activity-item';
+             activity.innerHTML = `<icon>▤</icon> <span>${line.trim()}</span> <span class="stats">+32 -6</span>`;
+             div.appendChild(activity);
+          } else if (line.includes('Thought')) {
+             const thought = document.createElement('div');
+             thought.className = 'activity-thought';
+             thought.innerHTML = `<span>${line.trim()}</span>`;
+             div.appendChild(thought);
+          } else {
+             const p = document.createElement('p'); p.textContent = line; div.appendChild(p);
+          }
+        });
+      } else {
+        div.innerHTML = content;
+      }
+      
+      chat.appendChild(div);
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    function backToTaskList() {
+      document.getElementById('task-list-view').style.display = 'flex';
+      document.getElementById('task-detail-view').style.display = 'none';
+      document.getElementById('new-task-btn').style.display = 'inline-flex';
+      G_CURRENT_TASK = null;
+      localStorage.removeItem('current_task_id');
+    }
+
+    function handleChatInput(e) {
+      // Allow Shift+Enter or Shift+Space for new lines
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      } else if (e.key === ' ' && e.shiftKey) {
+        e.preventDefault();
+        const el = e.target;
+        const start = el.selectionStart;
+        const end = el.selectionEnd;
+        el.value = el.value.substring(0, start) + "\n" + el.value.substring(end);
+        el.selectionStart = el.selectionEnd = start + 1;
+        el.dispatchEvent(new Event('input')); // Trigger resize
+      }
+    }
+
+    async function sendMessage() {
+      const input = document.getElementById('task-chat-input');
+      const text = input.value.trim();
+      if (!text || !G_CURRENT_TASK) return;
+      
+      const agentName = document.getElementById('chat-agent-selector').value;
+      
+      input.value = '';
+      input.style.height = ''; // Reset height after send
+      
+      // 1. Add User Message to UI & DB
+      await addMessageToDb('user', text);
+      
+      // 2. Show "Thinking" feedback
+      const chat = document.getElementById('task-chat-messages');
+      const thinking = document.createElement('div');
+      thinking.className = 'activity-thought';
+      thinking.id = 'agent-thinking-indicator';
+      thinking.innerHTML = `Thinking...`;
+      chat.appendChild(thinking);
+      chat.scrollTop = chat.scrollHeight;
+      
+      // 3. Call Agent API
+      try {
+        const res = await fetch('/api/agent/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+             task_id: G_CURRENT_TASK.id,
+             agent_name: agentName,
+             architect_output: agentName === 'developer' ? findLastArchitectMessage() : null
+          })
+        });
+        
+        // Remove thinking
+        thinking.remove();
+        
+        if (res.ok) {
+           const result = await res.json();
+           const replyText = result.text || result.response || "No response received.";
+           await addMessageToDb('agent', replyText);
+        } else {
+           const errRes = await res.json();
+           await addMessageUI('system', `ERROR: ${errRes.detail || 'Agent execution failed'}`);
+        }
+      } catch (e) {
+        // Ensure thinking indicator is removed even on network error
+        const thinkingIndicator = document.getElementById('agent-thinking-indicator');
+        if (thinkingIndicator) thinkingIndicator.remove();
+        await addMessageUI('system', `NETWORK ERROR: ${e.message}`);
+      }
+    }
+
+    function findLastArchitectMessage() {
+      const messages = document.querySelectorAll('.message.agent');
+      if (messages.length > 0) {
+        return messages[messages.length - 1].innerText;
+      }
+      return "";
+    }
+
+
+    async function fetchAgents() {
+      const r = await fetch('/api/agents'); G_AGENTS = await r.json();
+      const g = document.getElementById('agent-grid'); g.innerHTML = '';
+      const colors = { architect: 'var(--lime)', developer: 'var(--coral)' };
+      G_AGENTS.forEach(a => {
+        const c = document.createElement('div'); c.className = 'card';
+        c.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:start; margin-bottom:16px;">
+            <div><span class="badge" style="background:${colors[a.name]||'var(--border)'}; margin-bottom:8px; display:inline-block;">${a.name.toUpperCase()}</span><h3 style="font-weight:900;">${a.name.charAt(0).toUpperCase()+a.name.slice(1)}</h3></div>
+          </div>
+          <div style="margin-bottom:16px;">
+             <p class="label" style="margin-bottom:3px;">Active Model</p><p class="mono" style="font-size:11px;">${a.model}</p>
+             <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;">
+                <div><p class="label">Temp</p><p style="font-weight:700;">${a.temperature}</p></div>
+                <div><p class="label">Tokens</p><p style="font-weight:700;">${a.max_tokens}</p></div>
+             </div>
+          </div>
+          <p class="label" style="margin-bottom:6px;">Instruction Preview</p>
+          <p style="font-size:12px; color:var(--text-muted); font-family:var(--font-mono); overflow:hidden; max-height:60px;">${a.system_prompt.slice(0,120)}...</p>
+          <button class="btn btn-ghost" style="width:100%; margin-top:20px;" onclick="openAgentEdit('${a.name}')">Edit Configuration</button>
+        `;
+        g.appendChild(c);
+      });
+    }
+    
+    async function fetchChatModels() {
+      const res = await fetch('/api/llm/models');
+      if (res.ok) {
+        G_MODELS = await res.json();
+        const sel = document.getElementById('chat-model-selector');
+        sel.innerHTML = '<option value="">Model: DEFAULT</option>';
+        G_MODELS.forEach(m => {
+          const o = document.createElement('option');
+          o.value = m.id;
+          o.textContent = m.name;
+          sel.appendChild(o);
+        });
+      }
+    }
+
+
+    async function openAgentEdit(name) {
+      const a = G_AGENTS.find(x => x.name === name); if (!a) return;
+      G_EDIT_AGENT_NAME = name;
+      document.getElementById('edit-agent-title').textContent = `Config · ${name.toUpperCase()}`;
+      
+      const resM = await fetch('/api/llm/models'); if (resM.ok) G_MODELS = await resM.json();
+      const modelSelect = document.getElementById('edit-model'); modelSelect.innerHTML = '';
+      G_MODELS.forEach(m => {
+        const o = document.createElement('option'); o.value = m.id; o.textContent = m.name;
+        if (m.id === a.model) o.selected = true; modelSelect.appendChild(o);
+      });
+
+      document.getElementById('edit-prompt').value = a.system_prompt;
+      document.getElementById('edit-temp').value = a.temperature;
+      document.getElementById('temp-val').textContent = a.temperature;
+      document.getElementById('edit-token-range').value = Math.round(a.max_tokens / 1024);
+      updateTokenValue(Math.round(a.max_tokens / 1024));
+      
+      document.getElementById('agent-save-msg').textContent = "";
+      document.getElementById('agent-edit-modal').style.display = 'flex';
+    }
+
+    function updateTokenValue(m) { document.getElementById('token-val').textContent = (m * 1024).toLocaleString(); }
+    function closeAgentEdit() { document.getElementById('agent-edit-modal').style.display = 'none'; }
+
+    async function saveAgentConfig() {
+      const p = {
+        name: G_EDIT_AGENT_NAME, model: document.getElementById('edit-model').value,
+        temperature: parseFloat(document.getElementById('edit-temp').value),
+        max_tokens: parseInt(document.getElementById('edit-token-range').value) * 1024,
+        system_prompt: document.getElementById('edit-prompt').value.trim()
+      };
+      const r = await fetch('/api/agent', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(p) });
+      if (r.ok) { await fetchAgents(); closeAgentEdit(); }
+    }
+
+    async function fetchLogs() {
+      const r = await fetch('/api/logs'); const d = await r.json();
+      const l = document.getElementById('log-list'); l.innerHTML = '';
+      (d.logs||[]).forEach(log => {
+        const row = document.createElement('div'); row.className = 'log-row';
+        row.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center;"><span class="badge" style="background:var(--lime);">${log.agent_name.toUpperCase()}</span><span class="mono" style="font-size:11px;">$${log.cost.toFixed(5)}</span></div><div class="log-output">${log.output}</div>`;
+        row.onclick = () => row.classList.toggle('expanded'); l.appendChild(row);
+      });
+    }
+
+    async function addWorkspace() {
+      const n = document.getElementById('ws-name-input').value.trim();
+      const p = document.getElementById('ws-path-input').value.trim();
+      if (!n || !p) return;
+      const r = await fetch('/api/workspace', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name:n, path:p}) });
+      if (r.ok) { document.getElementById('ws-name-input').value=''; document.getElementById('ws-path-input').value=''; await fetchWorkspaces(); }
+    }
+
+    // Modal navigation & Boilers
+    function showTab(t) {
+      localStorage.setItem('last_tab', t);
+      document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+      document.querySelectorAll('.nav-link').forEach(x => x.classList.remove('active'));
+      document.getElementById(t).classList.add('active');
+      document.getElementById('nav-'+t).classList.add('active');
+      const titles = { tasks:'Tasks', workspaces:'Projects', configs:'Agents', logs:'Logs', cost:'Cost', settings:'Settings' };
+      document.getElementById('page-title').textContent = titles[t];
+      if (t === 'logs') fetchLogs();
+    }
+
+    async function openFolderPicker() {
+      document.getElementById('folder-picker-modal').style.display = 'flex';
+      const r = await fetch('/api/fs/home'); const d = await r.json(); loadFsPath(d.home);
+    }
+    function closeFolderPicker() { document.getElementById('folder-picker-modal').style.display = 'none'; }
+    async function loadFsPath(p) {
+      G_PICKER_PATH = p; document.getElementById('picker-path-display').textContent = p;
+      const r = await fetch(`/api/fs/ls?path=${encodeURIComponent(p)}`); if (!r.ok) return;
+      const d = await r.json(); const l = document.getElementById('folder-list'); l.innerHTML = '';
+      if (d.parent_path !== d.current_path) {
+        const up = document.createElement('div'); up.style.padding = '10px'; up.style.cursor = 'pointer'; up.textContent = '↖ ..';
+        up.onclick = () => loadFsPath(d.parent_path); l.appendChild(up);
+      }
+      d.directories.forEach(dir => {
+        const item = document.createElement('div'); item.style.padding = '10px'; item.style.cursor = 'pointer'; item.textContent = '📁 ' + dir;
+        item.onclick = () => loadFsPath(d.current_path + (d.current_path.endsWith('/')?'':'/') + dir); l.appendChild(item);
+      });
+    }
+    function selectPickedFolder() { document.getElementById('ws-path-input').value = G_PICKER_PATH; closeFolderPicker(); }
+
+    init();
+  </script>
+</body>
+</html>

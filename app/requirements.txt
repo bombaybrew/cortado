@@ -1,0 +1,6 @@
+fastapi
+sqlmodel
+uvicorn
+sqlmodel
+requests
+python-dotenv

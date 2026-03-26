@@ -1,0 +1,202 @@
+/* ==============================================
+   Cortado Design System — base.css
+   Light pastel + punchy accents. No slop.
+   ============================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;600&family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+/* ─── Tokens ──────────────────────────────── */
+:root {
+  /* Backgrounds */
+  --bg:         #fdf8f2;   /* warm cream */
+  --bg-sidebar: #f5ede0;   /* slightly darker cream for sidebar */
+  --bg-card:    #ffffff;
+
+  /* Border */
+  --border:     #e8ddd0;
+  --border-dark:#c9baa8;
+
+  /* Text */
+  --text:       #1a1209;
+  --text-muted: #7a6a55;
+
+  /* Accent Punches */
+  --lime:    #c8f135;   /* electric chartreuse */
+  --coral:   #ff4d2e;   /* hot coral */
+  --cobalt:  #2f4fff;   /* punchy blue */
+  --mint:    #00e5a0;   /* teal mint */
+  --amber:   #ffb800;   /* warm amber */
+
+  /* Typography */
+  --font-body: 'Inter', system-ui, sans-serif;
+  --font-mono: 'Geist Mono', 'Fira Code', monospace;
+
+  /* ─── Global Radius — unified across all components ─── */
+  --radius: 4px;
+}
+
+/* ─── Base ────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body { height: 100%; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ─── Scrollbar ───────────────────────────── */
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border-dark); border-radius: 99px; }
+
+/* ─── Component Layer ─────────────────────── */
+
+/* Sidebar Navigation Link */
+.nav-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text-muted);
+  transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
+  user-select: none;
+}
+
+.nav-link:hover {
+  background: var(--border);
+  color: var(--text);
+  transform: translateX(2px);
+}
+
+.nav-link.active {
+  background: var(--text);
+  color: var(--lime);
+}
+
+.nav-link .dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--text-muted);
+  transition: background 0.15s;
+}
+
+.nav-link.active .dot {
+  background: var(--lime);
+}
+
+/* Cards — clean flat tiles, no side borders */
+.card {
+  background: var(--bg-card);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+}
+
+/* Headings */
+.page-title {
+  font-size: 2rem;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 13px;
+  padding: 10px 20px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  border: none;
+  transition: transform 0.1s ease, filter 0.15s ease;
+}
+
+.btn:active { transform: scale(0.97); }
+.btn:hover  { filter: brightness(0.93); }
+
+.btn-primary  { background: var(--text); color: var(--lime); }
+.btn-coral    { background: var(--coral); color: #fff; }
+.btn-cobalt   { background: var(--cobalt); color: #fff; }
+.btn-ghost    { background: var(--border); color: var(--text); }
+
+/* Tags / Badges */
+.badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: var(--radius);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.badge-pending  { background: var(--amber);  color: var(--text); }
+.badge-done     { background: var(--mint);   color: var(--text); }
+.badge-review   { background: var(--cobalt); color: #fff; }
+
+/* Mono text */
+.mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+/* Label */
+.label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Divider */
+.divider {
+  border: none;
+  border-top: 1.5px solid var(--border);
+}
+
+/* Status row */
+.status-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #22c55e;
+}
+
+.status-row::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: #22c55e;
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(0.8); }
+}
+
+/* Tab Transitions */
+.tab { display: none; height: 100%; animation: rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.tab.active { display: flex; flex-direction: column; }
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
